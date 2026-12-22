@@ -121,9 +121,13 @@ export function tokensOf(record) {
   return record.input + record.output + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
 }
 
+/** Some models charge more for a long prompt, so the price depends on the record, not only its model. */
+const priceOf = (record) =>
+  priceFor(record.model, record.input + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h);
+
 /** What the record's tokens cost at API list prices, in US$. */
 export function costOf(record) {
-  const price = priceFor(record.model);
+  const price = priceOf(record);
   return (
     (record.input * price.input +
       record.output * price.output +
@@ -140,7 +144,7 @@ export function costOf(record) {
  * tokens would have cost as ordinary input.
  */
 export function cacheCostOf(record) {
-  const price = priceFor(record.model);
+  const price = priceOf(record);
   const paid =
     (record.cacheRead * price.cacheRead +
       record.cacheWrite5m * price.input * CACHE_WRITE_MULTIPLIER.fiveMinutes +

@@ -1186,7 +1186,7 @@ first run of this one empties that list once (`capturesScrubbed`).
 - The value-for-money figure is an estimate built on estimates. Tokens are characters
   divided by four and leave out everything the page never shows — the system prompt,
   tool results, reasoning, images, project knowledge — which makes the figure too low.
-  Prices are Anthropic's API list prices as of 25 September 2026 (`src/lib/value.js`),
+  Prices are Anthropic's API list prices as of 22 December 2026 (`src/lib/value.js`),
   with models older than that list priced at their family's rate and no prompt
   caching, which an API client re-sending a long thread would use — that makes it too
   high. The rate needs five cleanly measured messages (10 points between them) and

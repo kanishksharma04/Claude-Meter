@@ -22,21 +22,32 @@ const DAYS_PER_MONTH = 365.25 / 12;
 export const CHARS_PER_TOKEN = 4;
 
 /** When the price list below was last checked against Anthropic's published API pricing. */
-export const PRICES_AS_OF = "2026-09-25";
+export const PRICES_AS_OF = "2026-12-22";
 
 /**
  * US$ per million tokens, first match wins. A model older than the ones listed
  * falls through to its family's last row, which is close but not exact.
  * `cacheRead` is what a token served from the prompt cache costs — a tenth of
- * the input price on most models, less on the newest.
+ * the input price on most models, less on the newest. `long` replaces the row's
+ * prices for a request whose whole prompt, cached tokens included, is over that
+ * many tokens.
  */
 export const API_PRICES = [
+  { match: /(fable|mythos)-5-2/, input: 8, output: 40, cacheRead: 0.2 },
   { match: /(fable|mythos)-5-1/, input: 10, output: 50, cacheRead: 0.25 },
   { match: /fable|mythos/, input: 10, output: 50, cacheRead: 1 }, // Fable 5
-  { match: /opus-5-5/, input: 4, output: 20, cacheRead: 0.2 },
-  { match: /opus/, input: 5, output: 25, cacheRead: 0.5 }, // Opus 5, 4.8, 4.7, 4.6
-  { match: /sonnet-5/, input: 2, output: 10, cacheRead: 0.2 }, // Sonnet 5.5, 5
+  { match: /opus-5-[56]/, input: 4, output: 20, cacheRead: 0.2 },
+  { match: /opus/, input: 5, output: 25, cacheRead: 0.5 }, // Opus 5, 4.8, 4.7, 4.6, 4.5
+  { match: /sonnet-5-[56]/, input: 2, output: 10, cacheRead: 0.1 },
+  { match: /sonnet-5/, input: 2, output: 10, cacheRead: 0.2 }, // Sonnet 5
   { match: /sonnet/, input: 3, output: 15, cacheRead: 0.3 }, // Sonnet 4.6
+  {
+    match: /haiku-5-5/,
+    input: 0.1,
+    output: 0.5,
+    cacheRead: 0.01,
+    long: { over: 100_000, input: 0.5, output: 2.5, cacheRead: 0.05 },
+  },
   { match: /haiku/, input: 1, output: 5, cacheRead: 0.1 }, // Haiku 4.5
 ];
 
@@ -44,7 +55,7 @@ export const API_PRICES = [
 export const CACHE_WRITE_MULTIPLIER = { fiveMinutes: 1.25, oneHour: 2 };
 
 /** Used when the model a message went to couldn't be read from the request. */
-const FALLBACK_PRICE = API_PRICES.find((price) => price.match.test("sonnet-5-5"));
+const FALLBACK_PRICE = API_PRICES.find((price) => price.match.test("sonnet-5-6"));
 
 /** What each plan costs a month in US$, before tax — overridable in Options. */
 export const PLAN_PRICES = { pro: 20, max5: 100, max20: 200 };
@@ -57,15 +68,17 @@ export function tokensOf(chars) {
   return Math.round((chars ?? 0) / CHARS_PER_TOKEN);
 }
 
-export function priceFor(model) {
+/** The prices for one request to `model`; `promptTokens` is everything sent, cached or not. */
+export function priceFor(model, promptTokens = 0) {
   const id = String(model ?? "").toLowerCase();
-  return API_PRICES.find((price) => price.match.test(id)) ?? FALLBACK_PRICE;
+  const price = API_PRICES.find((row) => row.match.test(id)) ?? FALLBACK_PRICE;
+  return price.long && promptTokens > price.long.over ? price.long : price;
 }
 
 /** What one logged message would have cost through the API, in US$; null if its tokens weren't estimated. */
 export function messageApiCost(entry) {
   if (entry?.inputTokens == null || entry.outputTokens == null) return null;
-  const price = priceFor(entry.model);
+  const price = priceFor(entry.model, entry.inputTokens);
   return (entry.inputTokens * price.input + entry.outputTokens * price.output) / 1_000_000;
 }
 
