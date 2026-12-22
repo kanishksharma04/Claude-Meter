@@ -424,3 +424,119 @@
   color: var(--muted);
   font-size: 11px;
 }
+
+/* ------------------------------------------------- where your limit went -- */
+
+.split-bar .split-code {
+  background: var(--accent);
+}
+
+.split-bar .split-chat {
+  background: color-mix(in srgb, var(--accent) 45%, var(--panel));
+}
+
+.split-bar .split-other {
+  background: var(--muted);
+}
+
+.split-bar .split-left {
+  background: var(--track);
+}
+
+.split-bar [hidden] {
+  display: none;
+}
+
+.breakdown-row.leaf,
+.breakdown-row > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.breakdown-row > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.breakdown-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The arrow has a column of its own, which rows with nothing inside keep empty. */
+.breakdown-row > summary::before,
+.breakdown-row.leaf::before {
+  content: "";
+  flex: 0 0 8px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.breakdown-row > summary::before {
+  content: "\25B8";
+}
+
+.breakdown-row[open] > summary::before {
+  content: "\25BE";
+}
+
+.breakdown-row .breakdown-row {
+  margin-left: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.breakdown-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[class*="source-"] > summary > .breakdown-name,
+[class*="source-"].leaf > .breakdown-name {
+  font-weight: 600;
+}
+
+.breakdown-where {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.breakdown-pct {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The same colours as the bar, as a dot before each source's figure. */
+[class*="source-"] > summary > .breakdown-pct::before,
+[class*="source-"].leaf > .breakdown-pct::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+
+.source-code > summary > .breakdown-pct::before,
+.source-code.leaf > .breakdown-pct::before {
+  background: var(--accent);
+}
+
+.source-chat > summary > .breakdown-pct::before,
+.source-chat.leaf > .breakdown-pct::before {
+  background: color-mix(in srgb, var(--accent) 45%, var(--panel));
+}
+
+.breakdown-facets {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.breakdown-facets:empty {
+  display: none;
+}

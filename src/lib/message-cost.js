@@ -6,7 +6,8 @@
 // the same few seconds (another tab, Claude Code, a second device) lands in the
 // same delta; callers flag that case with `shared` when they can see it.
 
-export const MAX_MESSAGE_LOG = 300;
+/** Enough for a heavy week: the breakdown of the weekly limit (lib/limit-breakdown.js) reads it back that far. */
+export const MAX_MESSAGE_LOG = 1000;
 
 /** A pending message older than this is assumed lost (tab closed mid-reply, worker restarted). */
 export const PENDING_TTL_MS = 30 * 60 * 1000;

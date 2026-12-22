@@ -328,7 +328,10 @@
   "Restore from a backup…": "Restaurar desde una copia…",
   "Reset everything": "Restablecer todo",
   "Clears the data as above, puts every setting back to its default (webhook addresses included) and gives back the optional permissions. Backup files in Downloads are yours and stay.": "Borra los datos como arriba, devuelve todos los ajustes a sus valores predeterminados (incluidas las direcciones de webhook) y renuncia a los permisos opcionales. Los archivos de copia de seguridad en Descargas son tuyos y se quedan.",
-  "Demo": "Demo"
+  "Demo": "Demo",
+  "Where your limit went": "En qué se fue tu límite",
+  "Limit": "Límite",
+  "Estimated from when the limit rose and what was running at the time.": "Estimado según cuándo subió el límite y qué se estaba ejecutando en ese momento."
  },
  "patterns": [
   [

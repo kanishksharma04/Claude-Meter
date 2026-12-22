@@ -283,7 +283,8 @@ export function buildDemoAnalytics(demo) {
   // Claude Code, as the companion would report it. Its activity follows the made-up plan usage —
   // busiest in the hours the session climbed fastest — and every total below is summed from it.
   const buckets = usageLog
-    .filter((record) => record.t > now - 7 * DAY && record.burn > 0)
+    // Not in the hours that were some other device: those have to stay unexplained.
+    .filter((record) => record.t > now - 7 * DAY && record.burn > (record.away ?? 0))
     .flatMap((record) =>
       [0, 1, 2, 3].map((quarter) => {
         const share = 0.15 + 0.2 * noise(record.t / HOUR + quarter); // the hour's four quarters, unevenly
@@ -330,6 +331,28 @@ export function buildDemoAnalytics(demo) {
       sessions,
       lastAt: now - ago,
     })),
+  };
+
+  // The same activity by what used it: each quarter-hour goes to one session, a tool call here and there.
+  const DEMO_SESSIONS = [
+    [0, "Refactor the billing module"],
+    [0, "Migrate invoices to the new schema"],
+    [1, "Landing page rewrite"],
+    [2, "Tidy zsh startup time"],
+  ];
+  claudeCode.activity = {
+    slotMinutes: 15,
+    projects: claudeCode.projects.map((project) => project.name),
+    sessions: DEMO_SESSIONS.map(([, title]) => title),
+    models: ["claude-opus-5-5", "claude-haiku-4-5"],
+    apps: ["claude-vscode", "cli"],
+    vias: ["", "mcp:github/search_issues", "skill:code-review", "agent:Explore"],
+    rows: buckets.map(([t, , cost]) => {
+      const pick = noise(t / HOUR + 0.25);
+      const session = pick < 0.45 ? 0 : pick < 0.7 ? 1 : pick < 0.9 ? 2 : 3;
+      const via = noise(t / MIN) < 0.7 ? 0 : 1 + Math.floor(noise(t / MIN + 0.5) * 3);
+      return [t / MIN, DEMO_SESSIONS[session][0], session, session === 3 ? 1 : 0, session === 3 ? 1 : 0, via, cost];
+    }),
   };
 
   // Mostly Opus 5.5 with hour-long cache entries: $4 a million to send, $0.20 to read back, $8 to write.

@@ -14,6 +14,8 @@ import { valueForMoney, describeValue, monthlyPriceFor, formatDollars, formatTok
 import { timeAgo } from "../lib/time-format.js";
 import { modelLabel } from "../lib/claude-code.js";
 import { summarizeSpend } from "../lib/api-spend.js";
+import { activityItems, breakableLimits, breakdown, withHourly } from "../lib/limit-breakdown.js";
+import { readReadings } from "../lib/archive.js";
 import { formatHour, formatDuration, formatClock, formatMoment } from "../lib/time-format.js";
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +35,151 @@ const span = (ms) => (ms < 60_000 ? "under a minute" : formatDuration(0, ms));
 function dateRange(from, to) {
   const format = (epochMs) => new Date(epochMs).toLocaleDateString([], { day: "numeric", month: "short" });
   return `${format(from)} – ${format(to - 1)}`;
+}
+
+// ------------------------------------------------------ where it all went --
+// One limit at a time, divided among what used it (lib/limit-breakdown.js).
+// The week needs more readings than getAll() hands out, so they are asked of
+// the archive; until it answers, the recent ones and the hourly log stand in.
+
+let breakdownLimit = null; // the id of the limit on show; null until one is picked
+let breakdownShown = ""; // what is in the DOM, so an unchanged redraw doesn't close what the user opened
+let weekReadings = { key: "", readings: null };
+let latestShown = null;
+
+function readingsFor(state, limits) {
+  const { settings, orgCache, latestSnapshot, history, usageLog } = state;
+  if (settings.demoMode) return withHourly(history, usageLog);
+  const orgId = orgCache?.orgId ?? "";
+  const from = Math.min(...limits.map((limit) => limit.bucket.resetsAt - limit.windowMs));
+  const key = `${orgId}|${from}|${latestSnapshot.fetchedAt}`;
+  if (weekReadings.key !== key) {
+    // The last answer is a reading behind at most; another organisation's would be plain wrong.
+    const kept = weekReadings.key.startsWith(`${orgId}|`) ? weekReadings.readings : null;
+    weekReadings = { key, readings: kept };
+    readReadings(orgId, from, latestSnapshot.fetchedAt)
+      .then((readings) => {
+        if (weekReadings.key !== key) return;
+        weekReadings.readings = readings;
+        if (latestShown) renderBreakdown(latestShown);
+      })
+      .catch((error) => console.warn("[ClaudeMeter] could not read the archive", error));
+  }
+  return withHourly(weekReadings.readings ?? history, usageLog);
+}
+
+const SOURCE_NAMES = {
+  code: ["Claude Code", "this computer"],
+  chat: ["claude.ai", "this browser"],
+  other: ["Everything else", "phone, desktop app, other computers"],
+};
+
+const points = (percent) => (percent > 0 ? `${percent}%` : "under 1%");
+
+/** One row, opening onto the rows inside it when there are any. `path` is how it is found again after a redraw. */
+function breakdownRow({ label, note, percent, children = [] }, path, open, className = "") {
+  const name = el("span", { className: "breakdown-name", title: label }, label);
+  name.dataset.noI18n = ""; // mostly the user's own project and chat names
+  if (note) name.append(el("span", { className: "breakdown-where" }, ` · ${note}`));
+  const line = [name, el("span", { className: "breakdown-pct" }, points(percent))];
+  if (children.length === 0) return el("div", { className: `breakdown-row leaf ${className}` }, ...line);
+  const details = el(
+    "details",
+    { className: `breakdown-row ${className}`, open: open.has(path) },
+    el("summary", {}, ...line),
+    ...children.map((child) => breakdownRow(child, `${path}/${child.id}`, open))
+  );
+  details.dataset.path = path;
+  return details;
+}
+
+/** What is missing from the picture, and so sits under "Everything else". */
+function breakdownProblem({ settings, claudeCode, claudeCodeStatus }, result) {
+  if (!settings.claudeCode) return "Claude Code isn't connected, so its use is counted under Everything else. Switch it on in Options.";
+  if (!claudeCode) return "Waiting for the companion: until it answers, Claude Code is counted under Everything else.";
+  if (claudeCodeStatus && !claudeCodeStatus.ok) {
+    return `Claude Code's logs were last read ${timeAgo(claudeCode.generatedAt)}; its use since then is counted under Everything else.`;
+  }
+  if (!claudeCode.activity) return "Restart the browser to update the companion: projects and sessions show once it has.";
+  if (!settings.messageCost) return "Measuring messages is off in Options, so chats in this browser are counted under Everything else.";
+  if (!result.calibrated && result.percent > 0) return "Still learning how fast your limit moves, so this is rougher than it will be.";
+  return "";
+}
+
+function renderBreakdown(state) {
+  latestShown = state;
+  const section = $("breakdownSection");
+  const limits = breakableLimits(state.latestSnapshot);
+  section.hidden = limits.length === 0;
+  if (section.hidden) return;
+
+  const limit = limits.find(({ id }) => id === breakdownLimit) ?? limits.find(({ id }) => id.startsWith("weekly:")) ?? limits[0];
+  const items = activityItems({
+    claudeCode: state.settings.claudeCode ? state.claudeCode : null,
+    messageLog: state.settings.messageCost ? state.messageLog : [],
+  });
+  const result = breakdown(limit, readingsFor(state, limits), items);
+
+  $("breakdownNote").textContent = `since ${formatMoment(result.from)}`;
+  $("breakdownProblem").textContent = breakdownProblem(state, result);
+
+  const shown = JSON.stringify([limits.map(({ id }) => id), limit.id, result]);
+  if (shown === breakdownShown) return;
+  breakdownShown = shown;
+
+  const tabs = $("breakdownLimits");
+  const hadFocus = tabs.contains(document.activeElement);
+  tabs.replaceChildren(
+    ...limits.map(({ id, label }) => {
+      const button = el("button", { type: "button" }, label);
+      button.setAttribute("aria-pressed", String(id === limit.id));
+      button.addEventListener("click", () => {
+        breakdownLimit = id;
+        renderBreakdown(latestShown);
+      });
+      return button;
+    })
+  );
+  if (hadFocus) tabs.querySelector('[aria-pressed="true"]').focus();
+
+  const bar = $("breakdownBar");
+  const widths = [...result.sources.map((source) => source.percent), 100 - result.percent];
+  [...bar.children].forEach((part, index) => {
+    part.style.flexGrow = String(widths[index]);
+    part.hidden = widths[index] <= 0;
+  });
+  bar.setAttribute(
+    "aria-label",
+    `${result.percent}% used: ${result.sources.map((source) => `${SOURCE_NAMES[source.id][0]} ${source.percent}%`).join(", ")}`
+  );
+
+  // Redrawing replaces the rows: open the ones that were open, and give back the focus.
+  const body = $("breakdownSources").parentElement;
+  const open = new Set([...body.querySelectorAll("details[open]")].map((node) => node.dataset.path));
+  const focused = body.contains(document.activeElement) ? document.activeElement.parentElement.dataset.path : null;
+
+  $("breakdownSources").replaceChildren(
+    ...result.sources.map((source) => {
+      const [label, note] = SOURCE_NAMES[source.id];
+      const row = breakdownRow({ ...source, label, note }, source.id, open, `source-${source.id}`);
+      // "Under 1%" is for something that was there: a source with nothing in it used none.
+      if (source.percent === 0 && source.children.length === 0) row.querySelector(".breakdown-pct").textContent = "0%";
+      return row;
+    })
+  );
+  // A single row, or only "not recorded", says nothing the rows above don't.
+  const facets = [
+    ["models", "By model"],
+    ["apps", "Claude Code, by app"],
+    ["vias", "Claude Code, by tool, skill and subagent"],
+  ].filter(([key]) => result[key].some((row) => row.id !== ""));
+  $("breakdownFacets").replaceChildren(
+    ...facets.map(([key, label]) => {
+      const percent = result[key].reduce((sum, row) => sum + row.percent, 0);
+      return breakdownRow({ label, percent, children: result[key] }, key, open);
+    })
+  );
+  if (focused) [...body.querySelectorAll("details")].find((node) => node.dataset.path === focused)?.querySelector("summary").focus();
 }
 
 // ---------------------------------------------------------------- heatmap --
@@ -415,6 +562,7 @@ function renderPlanFit({ usageLog, limitHits, latestSnapshot, settings }) {
 // ------------------------------------------------------------------------
 
 export function renderInsights(state) {
+  renderBreakdown(state);
   renderHeatmap(state);
   renderWindowStart(state);
   renderTimeline(state);

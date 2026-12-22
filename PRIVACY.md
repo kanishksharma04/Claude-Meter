@@ -29,7 +29,8 @@ account, no analytics and no crash reporting.
   it; "Clear stored data" removes what was kept.
 - **Optionally, Claude Code's logs on your computer** — only if you install the
   companion program and switch Claude Code on: token counts, model, working
-  directory, time and session title from `~/.claude/projects`. Not the conversations.
+  directory, time, session title, the app it ran in, and the names of the MCP tools,
+  skills and subagents used, from `~/.claude/projects`. Not the conversations.
 - **Optionally, your Anthropic Console cost report** — only if you paste in an Admin
   API key.
 

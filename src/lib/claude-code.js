@@ -29,6 +29,20 @@ function count(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/** Names of tools, skills and the like are kept no longer than this. */
+const MAX_NAME_LENGTH = 80;
+
+/** What a request was made for, as Claude Code's own attribution fields tell it. Only one is kept, the most specific. */
+function viaOf(line) {
+  const name = (value) => (typeof value === "string" && value.trim() ? value.trim().slice(0, MAX_NAME_LENGTH) : null);
+  const server = name(line.attributionMcpServer);
+  const tool = name(line.attributionMcpTool);
+  if (server) return `mcp:${server}${tool ? `/${tool}` : ""}`;
+  if (name(line.attributionSkill)) return `skill:${name(line.attributionSkill)}`;
+  if (name(line.attributionAgent)) return `agent:${name(line.attributionAgent)}`;
+  return "";
+}
+
 /**
  * One parsed log line as a usage record, or null when the line carries no
  * token usage (prompts, tool results, titles, snapshots).
@@ -39,6 +53,8 @@ function count(value) {
  *     model: string,
  *     sessionId: string | null,
  *     cwd: string | null,     // the directory Claude Code was working in
+ *     app: string,            // what Claude Code was run from ("cli", "claude-vscode"); "" when not said
+ *     via: string,            // what the request was made for: "mcp:server/tool", "skill:name", "agent:name" or ""
  *     input, output, cacheRead, cacheWrite5m, cacheWrite1h: number,   // tokens
  *   }
  */
@@ -60,6 +76,8 @@ export function parseUsageLine(line) {
     model: typeof line.message.model === "string" ? line.message.model : "unknown",
     sessionId: typeof line.sessionId === "string" ? line.sessionId : null,
     cwd: typeof line.cwd === "string" ? line.cwd : null,
+    app: typeof line.entrypoint === "string" ? line.entrypoint.slice(0, MAX_NAME_LENGTH) : "",
+    via: viaOf(line),
     input: count(usage.input_tokens),
     output: count(usage.output_tokens),
     cacheRead: count(usage.cache_read_input_tokens),
@@ -202,6 +220,62 @@ export function nameProjects(projects) {
   });
 }
 
+/** The activity table's slots, in minutes: the finest that keeps it within MAX_ACTIVITY_ROWS is used. */
+const ACTIVITY_SLOTS = [5, 15, 60, 240];
+export const MAX_ACTIVITY_ROWS = 2000;
+
+/**
+ * Who used what, when: the week's cost by slot of time, project, session,
+ * model, app and purpose. It is what lib/limit-breakdown.js sets against the
+ * plan's percentages. Names are listed once and rows point at them, because
+ * the whole thing travels to the browser and is stored there.
+ *
+ * @param {Array<object>} records - deduplicated Records
+ * @param {Map<string, string>} projectName - working directory -> short name
+ * @param {Record<string, string>} titles - session id -> title
+ * @returns {{ slotMinutes: number, projects: string[], sessions: Array<string | null>, models: string[], apps: string[], vias: string[],
+ *   rows: Array<[number, number, number, number, number, number, number]> }}
+ *   a row is [slot start in epoch minutes, project, session, model, app, via, cost in US$]
+ */
+export function activityTable(records, projectName, titles = {}, maxRows = MAX_ACTIVITY_ROWS) {
+  let table;
+  for (const slotMinutes of ACTIVITY_SLOTS) {
+    const lists = { projects: new Map(), sessions: new Map(), models: new Map(), apps: new Map(), vias: new Map() };
+    const indexOf = (list, value) => {
+      if (!lists[list].has(value)) lists[list].set(value, lists[list].size);
+      return lists[list].get(value);
+    };
+    const rows = new Map();
+    for (const record of records) {
+      const key = [
+        Math.floor(record.ts / 60_000 / slotMinutes) * slotMinutes,
+        indexOf("projects", record.cwd ?? ""),
+        indexOf("sessions", record.sessionId ?? ""),
+        indexOf("models", record.model),
+        indexOf("apps", record.app ?? ""),
+        indexOf("vias", record.via ?? ""),
+      ];
+      const id = key.join();
+      const row = rows.get(id) ?? [...key, 0];
+      row[6] += costOf(record);
+      rows.set(id, row);
+    }
+    table = {
+      slotMinutes,
+      projects: [...lists.projects.keys()].map((cwd) => projectName.get(cwd) ?? cwd),
+      sessions: [...lists.sessions.keys()].map((id) => titles[id] ?? null),
+      models: [...lists.models.keys()],
+      apps: [...lists.apps.keys()],
+      vias: [...lists.vias.keys()],
+      rows: [...rows.values()].map((row) => [...row.slice(0, 6), Math.round(row[6] * 100_000) / 100_000]),
+    };
+    if (rows.size <= maxRows) return table;
+  }
+  // Still too many at the coarsest: the cheapest rows are the ones that matter least.
+  table.rows = table.rows.sort((a, b) => b[6] - a[6]).slice(0, maxRows).sort((a, b) => a[0] - b[0]);
+  return table;
+}
+
 const emptyTotals = () => ({ tokens: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, messages: 0 });
 
 function addTo(totals, record) {
@@ -242,7 +316,7 @@ export function currentWindow(records, now) {
  * @param {Record<string, string>} [options.titles] - session id -> the title Claude Code gave it
  * @returns {{ generatedAt: number, session: object, today: object, week: object,
  *   models: Array<{ model: string, tokens: number, cost: number }>, buckets: Array<[number, number, number]>,
- *   cache: { today: object, week: object },
+ *   cache: { today: object, week: object }, activity: object,
  *   projects: Array<{ cwd: string, name: string, tokens: number, cost: number, costToday: number, messages: number, sessions: number, lastAt: number }>,
  *   sessions: Array<{ sessionId: string, title: string | null, project: string, model: string, startedAt: number, lastAt: number, tokens: number, cost: number, messages: number }> }}
  *   `session`, `today` and `week` are totals ({ tokens, input, output, cacheRead, cacheWrite, cost, messages });
@@ -339,6 +413,8 @@ export function summarizeClaudeCode(records, { now = Date.now(), sessionResetsAt
         model: top(byModel), // the one most of its cost went to
         project: projectName.get(top(byCwd)), // the directory most of its messages came from
       })),
+    // The same week in finer grain and by what used it, for the breakdown of the plan's limits.
+    activity: activityTable(all, projectName, titles),
     // Activity over the week in 15-minute slots, empty ones left out: [start, tokens, cost in US$ to 4 places].
     buckets: [...buckets].map(([t, [tokens, cost]]) => [t, tokens, Math.round(cost * 10_000) / 10_000]),
   };

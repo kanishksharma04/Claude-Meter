@@ -213,6 +213,29 @@
             >
             <span>peak, average, lockouts and your fastest-burning day, on one printable page</span>
           </p>
+          <div id="breakdownSection" hidden>
+            <hr />
+            <div class="weekly-header">
+              <h2>Where your limit went</h2>
+              <span class="header-note" id="breakdownNote"></span>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" role="group" aria-label="Limit" id="breakdownLimits"></div>
+            </div>
+            <div class="insight-body">
+              <div class="split-bar" id="breakdownBar" role="img">
+                <span class="split-code"></span>
+                <span class="split-chat"></span>
+                <span class="split-other"></span>
+                <span class="split-left"></span>
+              </div>
+              <div id="breakdownSources"></div>
+              <div id="breakdownFacets" class="breakdown-facets"></div>
+            </div>
+            <p class="insight-summary" id="breakdownProblem"></p>
+            <p class="insight-summary">Estimated from when the limit rose and what was running at the time.</p>
+          </div>
+
           <div id="heatmapSection" hidden>
             <hr />
             <div class="weekly-header">

@@ -328,7 +328,10 @@
   "Restore from a backup…": "バックアップから復元…",
   "Reset everything": "すべてリセット",
   "Clears the data as above, puts every setting back to its default (webhook addresses included) and gives back the optional permissions. Backup files in Downloads are yours and stay.": "上記と同じくデータを消去し、すべての設定を初期値に戻し（Webhook のアドレスを含む）、任意の権限を返上します。ダウンロードフォルダ内のバックアップファイルはそのまま残ります。",
-  "Demo": "デモ"
+  "Demo": "デモ",
+  "Where your limit went": "上限の使い道",
+  "Limit": "上限",
+  "Estimated from when the limit rose and what was running at the time.": "上限が増えた時刻と、そのとき動いていたものからの推定です。"
  },
  "patterns": [
   [

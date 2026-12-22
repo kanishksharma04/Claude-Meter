@@ -145,6 +145,12 @@ in Options.
 The side panel dashboard also keeps a longer memory than the popup needs — one small
 record per hour, eight weeks deep — and builds its analytics from that:
 
+- **Where your limit went** — the session or a weekly limit, divided among what used
+  it: Claude Code on this computer (by project, session and model), claude.ai in this
+  browser (by chat and model), and everything else — the phone, the desktop app, other
+  computers. Rows open onto the ones inside them and always add up to the limit itself.
+  Below, the same use by model, and Claude Code's by app (VS Code, terminal…) and by
+  MCP tool, skill and subagent. An estimate: see Known limitations.
 - **Weekday and hour heatmap** — a 7 × 24 grid of how much of a session you typically
   use in each hour of the week, averaged over every such weekday on record, with the
   busiest slots named underneath. Hover a cell for its figure.
@@ -298,7 +304,7 @@ see [companion/README.md](companion/README.md)), ClaudeMeter reads those logs:
 - **Six languages** — English, Español, Deutsch, 日本語, हिन्दी and 简体中文. Options
   and the popup, side panel and mini window follow the browser's language, or the one
   you pick under Appearance; the store description and shortcut names are translated
-  too. Each translation covers the same 325 strings, which `scripts/check-locales.mjs`
+  too. Each translation covers the same 331 strings, which `scripts/check-locales.mjs`
   verifies.
 
 ### Data and reliability
@@ -589,6 +595,7 @@ claudemeter/
 │   │   ├── annotations.js             # the user's notes on the chart: add, remove, place on the axis
 │   │   ├── spikes.js                  # a sudden jump between nearby readings -> spike log
 │   │   ├── attribution.js             # which rises this browser can't account for -> "used elsewhere"
+│   │   ├── limit-breakdown.js         # each rise of a limit shared among what was running -> "where your limit went"
 │   │   ├── usage-log.js               # hourly rollup of every reading, kept for eight weeks
 │   │   ├── backup.js                  # the history as one gzipped file: contents, schedule, pruning, restore
 │   │   ├── health.js                  # health checks, redacted diagnostics, the prefilled GitHub issue
@@ -656,6 +663,9 @@ the code talks to (`tests/helpers.mjs`). What they cover:
 - **`storage`** — the locks: readings, settings and log entries written at once from
   several places all survive. Run against a storage stand-in that is asynchronous the
   way the real one is.
+- **`limit-breakdown`** — dividing a limit: rises shared by cost, the parts adding up at
+  every level, late and tiny costs, resets, and what is left for "everything else"; and
+  the activity table the companion sends for it.
 - **`backup-health`** — backups round-tripping and restoring; the health checks; that
   diagnostics carry no names, ids, keys, addresses or figures.
 - **`companion`** — reading Claude Code's log lines; the install plan; the launcher,
@@ -755,7 +765,7 @@ live under `settings` (`refreshIntervalMinutes`, `adaptiveRefresh`, `notificatio
 `bucketPrefs`, `privacyMode`, `actionOpens`, `developerMode`, `demoMode`, `demoLabel`, `inlinePill`, `tabIndicator`, `preSendWarnPercent`, `modelHintPercent`,
 `longContextTokens`, `attachmentWarnTokens`, `lockoutOverlay`, `messageCost`, `primaryOrg`, `trackedOrgs`, `apiSpend`, `claudeCode`, `claudeCodeLive`, `statusFile`, `weeklyBudget`, `forecast`, `workdayStart`, `workdayEnd`, `plan`, `planPrice`, `spikePercent`, `chartRange`, `chartCompare`, `autoBackup`, `backupKeep`). The current model-switch hint, if any, is kept
 under `modelHint`. Per-message costs
-are appended to `messageLog` (last 300), and the mini window's last position and size
+are appended to `messageLog` (last 1,000), and the mini window's last position and size
 are kept under `miniWindowBounds`:
 
 ```js
@@ -995,6 +1005,15 @@ first run of this one empties that list once (`capturesScrubbed`).
 - The model-switch hint needs about ten minutes of history to measure a pace; before
   that it falls back to "fullest weekly limit". It only appears when ClaudeMeter can
   tell which model you're on (from the model picker or the last message sent).
+- "Where your limit went" is worked out, not reported: claude.ai only says how full a
+  limit is. Each rise is shared among what was running at the time, in proportion to its
+  cost at the list prices in `src/lib/value.js`, so out-of-date prices skew the split
+  between models. Readings are whole percentages, so small things blur together. Other
+  devices can't be told apart or named — they are whatever this computer's logs don't
+  explain — and use elsewhere at the same moment as work here is only split off once
+  about five rises have shown what your work usually costs. Chats sent while the browser
+  wasn't measuring, and Claude Code signed in to a different account, aren't recognised
+  as such. Weekly limits other than the shared one and a model's own aren't divided.
 - Attachment weight is a rough guess made from file size and type alone (text ≈ 4
   bytes per token, images ≈ 1.5k tokens each, PDFs and other documents ≈ 20 bytes per
   token) — the files are never read. ClaudeMeter can't see you remove an attachment,

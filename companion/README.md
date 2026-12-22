@@ -191,7 +191,7 @@ companion exits as soon as it has answered.
 
 | Request | Reply |
 |---|---|
-| `{ "type": "ping" }` | `{ "type": "pong", "version": "1.3.0" }` |
+| `{ "type": "ping" }` | `{ "type": "pong", "version": "1.4.0" }` |
 | `{ "type": "plan", "plan": { … }, "statusFile": true }` | none — the plan usage is written to the status file, or with `"statusFile": false` the file is removed. Both may also ride along on a `get` or `watch` |
 | `{ "type": "watch", "sessionResetsAt": 1790000000000 }` | a `usage` reply now, and another — with `"live": true` — every time the logs change, for as long as the connection stays open |
 | `{ "type": "get", "sessionResetsAt": 1790000000000 }` | `{ "type": "usage", "version": "…", "data": { "session", "today", "week", "models", "cache", "buckets", "projects", "sessions", "files", "generatedAt" } }` |

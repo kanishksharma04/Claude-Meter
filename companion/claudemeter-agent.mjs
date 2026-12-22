@@ -27,7 +27,7 @@ import { watchLogs } from "./watch-logs.mjs";
 import { buildStatus, writeStatus, removeStatus, statusPath } from "./status-file.mjs";
 import { summarizeClaudeCode } from "../src/lib/claude-code.js";
 
-export const VERSION = "1.3.0";
+export const VERSION = "1.4.0";
 
 /** While watching with nothing changing, send the figures again this often: "today" and the session window move on their own. */
 const HEARTBEAT_MS = 5 * 60 * 1000;

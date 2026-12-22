@@ -328,7 +328,10 @@
   "Restore from a backup…": "从备份恢复…",
   "Reset everything": "全部重置",
   "Clears the data as above, puts every setting back to its default (webhook addresses included) and gives back the optional permissions. Backup files in Downloads are yours and stay.": "像上面一样清除数据，将所有设置恢复为默认值（包括 Webhook 地址），并交还可选权限。下载文件夹中的备份文件属于您，会保留。",
-  "Demo": "演示"
+  "Demo": "演示",
+  "Where your limit went": "额度用在了哪里",
+  "Limit": "额度",
+  "Estimated from when the limit rose and what was running at the time.": "根据额度上升的时间和当时正在运行的内容估算。"
  },
  "patterns": [
   [
