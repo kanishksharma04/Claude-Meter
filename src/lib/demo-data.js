@@ -355,6 +355,42 @@ export function buildDemoAnalytics(demo) {
     }),
   };
 
+  // The other computer, as its file in the shared folder would tell it: the weekday evenings. Weekends stay the phone's.
+  const evenings = usageLog.filter(({ t, away }) => t > now - 7 * DAY && away > 0 && ![0, 6].includes(new Date(t).getDay()));
+  const devices = {
+    name: "MacBook",
+    folder: "/Users/demo/Dropbox/ClaudeMeter",
+    account: null,
+    problem: null,
+    suggestions: [],
+    peers: [
+      {
+        id: "0ff1ce000001",
+        client: "0ff1ce000002",
+        here: false,
+        name: "Office PC",
+        platform: "win32",
+        account: null,
+        named: true,
+        writtenAt: now - 4 * MIN,
+        activity: {
+          slotMinutes: 60,
+          projects: ["reports", "data-import"],
+          sessions: ["Nightly import checks", "Monthly summary"],
+          models: ["claude-sonnet-5-5"],
+          apps: ["cli"],
+          vias: [""],
+          rows: evenings.map(({ t, away }, index) => [t / MIN, index % 3 ? 0 : 1, index % 3 ? 1 : 0, 0, 0, 0, Math.round(away * 280) / 10_000]),
+        },
+        chats: {
+          models: ["claude-sonnet-5-5"],
+          titles: ["Supplier email drafts"],
+          rows: evenings.map(({ t, away }) => [t + 40 * MIN, 30_000, 0, 0, Math.round(away * 90) / 10_000]),
+        },
+      },
+    ],
+  };
+
   // Mostly Opus 5.5 with hour-long cache entries: $4 a million to send, $0.20 to read back, $8 to write.
   const cacheOf = ({ cacheRead: read, cacheWrite: write, input }) =>
     cacheEfficiency({ read, write, input, paid: (read * 0.2 + write * 8) / 1e6, uncached: ((read + write) * 4) / 1e6 });
@@ -421,6 +457,7 @@ export function buildDemoAnalytics(demo) {
     apiSpendStatus: { ok: true, at: now },
     claudeCode,
     claudeCodeStatus: { ok: true, at: now, version: "demo" },
+    devices,
     limitHits: [...olderHits, ...demo.limitHits],
     extraUsage: { ...EXTRA_USAGE, fetchedAt: now },
     extraUsageLog,

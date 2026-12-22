@@ -331,7 +331,15 @@
   "Demo": "डेमो",
   "Where your limit went": "आपकी सीमा कहाँ खर्च हुई",
   "Limit": "सीमा",
-  "Estimated from when the limit rose and what was running at the time.": "अनुमान: सीमा कब बढ़ी और उस समय क्या चल रहा था, इसके आधार पर।"
+  "Estimated from when the limit rose and what was running at the time.": "अनुमान: सीमा कब बढ़ी और उस समय क्या चल रहा था, इसके आधार पर।",
+  "Your other computers": "आपके दूसरे कंप्यूटर",
+  "Combine usage from my other computers": "मेरे दूसरे कंप्यूटरों का इस्तेमाल भी जोड़ें",
+  "Shows which computer used how much of your limit. Each one keeps a small file in a folder that iCloud Drive, OneDrive, Google Drive, Dropbox or Syncthing already copies between them. Set this up on every computer, with the companion installed and the same claude.ai account.": "दिखाता है कि किस कंप्यूटर ने आपकी सीमा का कितना हिस्सा खर्च किया। हर कंप्यूटर एक ऐसे फ़ोल्डर में छोटी-सी फ़ाइल रखता है जिसे iCloud Drive, OneDrive, Google Drive, Dropbox या Syncthing पहले से उनके बीच सिंक करता है। इसे हर कंप्यूटर पर सेट करें, जहाँ कम्पैनियन इंस्टॉल हो और claude.ai खाता एक ही हो।",
+  "Shared folder": "साझा फ़ोल्डर",
+  "The folder's full path on this computer": "इस कंप्यूटर पर फ़ोल्डर का पूरा पाथ",
+  "This computer's name": "इस कंप्यूटर का नाम",
+  "Include names": "नाम शामिल करें",
+  "Project names, chat titles and the names of tools go into the file. Off, only times, models and amounts do. Prompts and replies never do.": "प्रोजेक्ट के नाम, चैट के शीर्षक और टूल के नाम फ़ाइल में जाते हैं। बंद करने पर केवल समय, मॉडल और मात्रा जाती है। प्रॉम्प्ट और जवाब कभी नहीं जाते।"
  },
  "patterns": [
   [

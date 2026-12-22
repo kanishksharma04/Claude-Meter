@@ -435,6 +435,10 @@
   background: color-mix(in srgb, var(--accent) 45%, var(--panel));
 }
 
+.split-bar .split-device {
+  background: color-mix(in srgb, var(--accent) 45%, var(--text));
+}
+
 .split-bar .split-other {
   background: var(--muted);
 }
@@ -529,6 +533,11 @@
 .source-chat > summary > .breakdown-pct::before,
 .source-chat.leaf > .breakdown-pct::before {
   background: color-mix(in srgb, var(--accent) 45%, var(--panel));
+}
+
+.source-device > summary > .breakdown-pct::before,
+.source-device.leaf > .breakdown-pct::before {
+  background: color-mix(in srgb, var(--accent) 45%, var(--text));
 }
 
 .breakdown-facets {

@@ -331,7 +331,15 @@
   "Demo": "演示",
   "Where your limit went": "额度用在了哪里",
   "Limit": "额度",
-  "Estimated from when the limit rose and what was running at the time.": "根据额度上升的时间和当时正在运行的内容估算。"
+  "Estimated from when the limit rose and what was running at the time.": "根据额度上升的时间和当时正在运行的内容估算。",
+  "Your other computers": "你的其他电脑",
+  "Combine usage from my other computers": "合并我其他电脑的用量",
+  "Shows which computer used how much of your limit. Each one keeps a small file in a folder that iCloud Drive, OneDrive, Google Drive, Dropbox or Syncthing already copies between them. Set this up on every computer, with the companion installed and the same claude.ai account.": "显示每台电脑用掉了多少限额。每台电脑都会在一个文件夹里保存一个小文件，该文件夹已由 iCloud Drive、OneDrive、Google Drive、Dropbox 或 Syncthing 在它们之间同步。请在每台电脑上进行设置，并安装配套程序、使用同一个 claude.ai 账号。",
+  "Shared folder": "共享文件夹",
+  "The folder's full path on this computer": "该文件夹在这台电脑上的完整路径",
+  "This computer's name": "这台电脑的名称",
+  "Include names": "包含名称",
+  "Project names, chat titles and the names of tools go into the file. Off, only times, models and amounts do. Prompts and replies never do.": "项目名称、对话标题和工具名称会写入文件。关闭后，只写入时间、模型和用量。提示词和回复绝不会写入。"
  },
  "patterns": [
   [

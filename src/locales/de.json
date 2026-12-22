@@ -331,7 +331,15 @@
   "Demo": "Demo",
   "Where your limit went": "Wohin dein Limit ging",
   "Limit": "Limit",
-  "Estimated from when the limit rose and what was running at the time.": "Geschätzt danach, wann das Limit stieg und was gerade lief."
+  "Estimated from when the limit rose and what was running at the time.": "Geschätzt danach, wann das Limit stieg und was gerade lief.",
+  "Your other computers": "Deine anderen Computer",
+  "Combine usage from my other computers": "Nutzung meiner anderen Computer einbeziehen",
+  "Shows which computer used how much of your limit. Each one keeps a small file in a folder that iCloud Drive, OneDrive, Google Drive, Dropbox or Syncthing already copies between them. Set this up on every computer, with the companion installed and the same claude.ai account.": "Zeigt, welcher Computer wie viel deines Limits verbraucht hat. Jeder legt eine kleine Datei in einem Ordner ab, den iCloud Drive, OneDrive, Google Drive, Dropbox oder Syncthing ohnehin zwischen ihnen abgleicht. Richte das auf jedem Computer ein, mit installiertem Begleitprogramm und demselben claude.ai-Konto.",
+  "Shared folder": "Gemeinsamer Ordner",
+  "The folder's full path on this computer": "Der vollständige Pfad des Ordners auf diesem Computer",
+  "This computer's name": "Name dieses Computers",
+  "Include names": "Namen einbeziehen",
+  "Project names, chat titles and the names of tools go into the file. Off, only times, models and amounts do. Prompts and replies never do.": "Projektnamen, Chattitel und die Namen von Werkzeugen kommen in die Datei. Ausgeschaltet sind es nur Zeiten, Modelle und Mengen. Eingaben und Antworten nie."
  },
  "patterns": [
   [

@@ -71,8 +71,11 @@ function readingsFor(state, limits) {
 const SOURCE_NAMES = {
   code: ["Claude Code", "this computer"],
   chat: ["claude.ai", "this browser"],
+  device: ["Your other computers", "from the shared folder"],
   other: ["Everything else", "phone, desktop app, other computers"],
 };
+/** Once a computer has a row of its own, "everything else" means less. */
+const OTHER_WHEN_LINKED = "phone, desktop app, computers not linked";
 
 const points = (percent) => (percent > 0 ? `${percent}%` : "under 1%");
 
@@ -94,13 +97,14 @@ function breakdownRow({ label, note, percent, children = [] }, path, open, class
 }
 
 /** What is missing from the picture, and so sits under "Everything else". */
-function breakdownProblem({ settings, claudeCode, claudeCodeStatus }, result) {
+function breakdownProblem({ settings, claudeCode, claudeCodeStatus, devices }, result) {
   if (!settings.claudeCode) return "Claude Code isn't connected, so its use is counted under Everything else. Switch it on in Options.";
   if (!claudeCode) return "Waiting for the companion: until it answers, Claude Code is counted under Everything else.";
   if (claudeCodeStatus && !claudeCodeStatus.ok) {
     return `Claude Code's logs were last read ${timeAgo(claudeCode.generatedAt)}; its use since then is counted under Everything else.`;
   }
   if (!claudeCode.activity) return "Restart the browser to update the companion: projects and sessions show once it has.";
+  if (settings.deviceSync && devices?.problem) return "The folder your computers share can't be used, so the others are counted under Everything else. See Options.";
   if (!settings.messageCost) return "Measuring messages is off in Options, so chats in this browser are counted under Everything else.";
   if (!result.calibrated && result.percent > 0) return "Still learning how fast your limit moves, so this is rougher than it will be.";
   return "";
@@ -117,6 +121,7 @@ function renderBreakdown(state) {
   const items = activityItems({
     claudeCode: state.settings.claudeCode ? state.claudeCode : null,
     messageLog: state.settings.messageCost ? state.messageLog : [],
+    devices: state.settings.deviceSync || state.settings.demoMode ? state.devices : null,
   });
   const result = breakdown(limit, readingsFor(state, limits), items);
 
@@ -143,11 +148,12 @@ function renderBreakdown(state) {
   if (hadFocus) tabs.querySelector('[aria-pressed="true"]').focus();
 
   const bar = $("breakdownBar");
-  const widths = [...result.sources.map((source) => source.percent), 100 - result.percent];
-  [...bar.children].forEach((part, index) => {
-    part.style.flexGrow = String(widths[index]);
-    part.hidden = widths[index] <= 0;
-  });
+  const widths = { left: 100 - result.percent, ...Object.fromEntries(result.sources.map(({ id, percent }) => [id, percent])) };
+  for (const part of bar.children) {
+    const width = widths[part.className.replace("split-", "")] ?? 0;
+    part.style.flexGrow = String(width);
+    part.hidden = width <= 0;
+  }
   bar.setAttribute(
     "aria-label",
     `${result.percent}% used: ${result.sources.map((source) => `${SOURCE_NAMES[source.id][0]} ${source.percent}%`).join(", ")}`
@@ -160,7 +166,8 @@ function renderBreakdown(state) {
 
   $("breakdownSources").replaceChildren(
     ...result.sources.map((source) => {
-      const [label, note] = SOURCE_NAMES[source.id];
+      const [label, usual] = SOURCE_NAMES[source.id];
+      const note = source.id === "other" && result.devices.length > 0 ? OTHER_WHEN_LINKED : usual;
       const row = breakdownRow({ ...source, label, note }, source.id, open, `source-${source.id}`);
       // "Under 1%" is for something that was there: a source with nothing in it used none.
       if (source.percent === 0 && source.children.length === 0) row.querySelector(".breakdown-pct").textContent = "0%";
@@ -169,6 +176,7 @@ function renderBreakdown(state) {
   );
   // A single row, or only "not recorded", says nothing the rows above don't.
   const facets = [
+    ["devices", "By computer"],
     ["models", "By model"],
     ["apps", "Claude Code, by app"],
     ["vias", "Claude Code, by tool, skill and subagent"],

@@ -43,7 +43,9 @@ stored data" in Options removes every reading and log from both, and the Admin A
 key if you saved one; your settings stay, webhook addresses among them. "Reset
 everything" removes those too, and gives back any optional permission you granted.
 Uninstalling the extension removes all of it. If you use the companion, it also writes a small status
-file to its own folder in your home directory, which you can switch off.
+file to its own folder in your home directory, which you can switch off. If you link your other computers, it
+also keeps one file in the folder you choose; switching that off removes the file, but
+"Clear stored data" and "Reset everything" don't.
 
 If you turn on automatic backups, the history (not the settings) is also written to
 files in a `ClaudeMeter` folder inside your Downloads folder. They are ordinary,
@@ -60,6 +62,7 @@ Nothing, unless you turn one of these on or press the button in the last row:
 | Nothing (the default) | Requests for your own usage figures | claude.ai, as your browser would send them |
 | A webhook | The text of each usage alert, such as "Current session usage just crossed 80%" | The Slack, Discord or ntfy address you entered |
 | Console API spend | Your Admin API key, to read the cost report | api.anthropic.com |
+| Your other computers | A small file of the last week's activity: times, models, estimated cost and, unless you leave names out, project, session, chat and tool names. Never prompts or replies | The folder you choose, and so whichever sync service keeps it |
 | "Open a GitHub issue" on the health page | The redacted diagnostics described below, inside the link | github.com |
 
 In privacy mode, alert text carries no figures.

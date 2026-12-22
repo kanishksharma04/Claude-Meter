@@ -178,6 +178,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       if (companionConnected()) tellCompanionPlan().then(() => tellCompanionWindow({ force: true }));
       else refreshClaudeCode({ force: true });
     }
+    const deviceKeys = (settings) =>
+      JSON.stringify([settings?.deviceSync, settings?.deviceFolder, settings?.deviceName, settings?.deviceNames]);
+    if (deviceKeys(changes.settings.oldValue) !== deviceKeys(changes.settings.newValue)) {
+      // Connected, it answers by itself once it has looked in the folder.
+      if (companionConnected()) tellCompanionPlan();
+      else refreshClaudeCode({ force: true });
+    }
     const toolbarKeys = ["iconStyle", "warnAt", "dangerAt", "severityColors", "privacyMode"];
     const pick = (settings) => JSON.stringify(toolbarKeys.map((key) => settings?.[key]));
     if (pick(changes.settings.oldValue) !== pick(changes.settings.newValue)) {

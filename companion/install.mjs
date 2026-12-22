@@ -25,6 +25,7 @@ import { dirname, join, resolve } from "node:path";
 import { posix, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HOST_NAME, dataDir } from "./paths.mjs";
+import { removeShared } from "./shared-folder.mjs";
 import { GECKO_ID } from "../src/lib/platform.js";
 import { statusPath } from "./status-file.mjs";
 
@@ -275,7 +276,11 @@ async function main() {
 
   await applyPlan(plan, { uninstall });
   // The status file isn't part of the plan — the companion writes it later — but it goes when the companion does.
-  if (uninstall) await rm(statusPath(), { force: true });
+  // So does this computer's file in the folder it shares with others, if it had one.
+  if (uninstall) {
+    await rm(statusPath(), { force: true });
+    await removeShared();
+  }
   console.log(describe(plan, uninstall));
   console.log(
     uninstall

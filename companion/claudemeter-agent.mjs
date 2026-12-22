@@ -2,9 +2,10 @@
 // The ClaudeMeter companion: a native-messaging host. The browser starts it
 // when the extension asks, and talks to it over stdin/stdout; it reads Claude
 // Code's logs under ~/.claude and answers with a summary of the usage in them.
-// No network, and nothing written under ~/.claude. The one file it does write
-// is its own status file (status-file.mjs), with the plan usage the extension
-// passes it, so the `claudemeter` command has something to print.
+// No network, and nothing written under ~/.claude. What it does write is its own
+// status file (status-file.mjs), with the plan usage the extension passes it, so
+// the `claudemeter` command has something to print; and, only if the user picks a
+// folder for it, this computer's file for their other ones (shared-folder.mjs).
 //
 // Wire format (the browser's, not ours): each message is a 32-bit
 // little-endian length followed by that many bytes of UTF-8 JSON.
@@ -14,6 +15,8 @@
 //   { type: "watch", sessionResetsAt? }  -> a "usage" now, and another whenever the logs change
 //   { type: "plan", plan, statusFile? }  -> (no reply) the plan usage is written to the status file,
 //                                           or the file removed if `statusFile` is false
+//   any of the last three may carry `devices`: the user's choices for the shared folder. A "usage"
+//   then has `devices` too: what the other computers' files say, or null while that is off.
 //   anything that goes wrong             -> { type: "error", version, message }
 //
 // "get" is one question and one answer, after which the browser closes the
@@ -25,9 +28,10 @@ import { claudeDir } from "./paths.mjs";
 import { createLogReader } from "./read-logs.mjs";
 import { watchLogs } from "./watch-logs.mjs";
 import { buildStatus, writeStatus, removeStatus, statusPath } from "./status-file.mjs";
+import { createSharedFolder, WRITE_EVERY_MS } from "./shared-folder.mjs";
 import { summarizeClaudeCode } from "../src/lib/claude-code.js";
 
-export const VERSION = "1.4.0";
+export const VERSION = "1.5.0";
 
 /** While watching with nothing changing, send the figures again this often: "today" and the session window move on their own. */
 const HEARTBEAT_MS = 5 * 60 * 1000;
@@ -40,6 +44,7 @@ function send(message) {
 }
 
 const readLogs = createLogReader(); // remembers what it has read, so a re-read costs only the new lines
+const shared = createSharedFolder();
 let sessionResetsAt = null;
 let watching = null;
 
@@ -65,6 +70,7 @@ async function sendUsage(extra = {}) {
     data: { ...latestUsage, files },
     // Where the status file is, so Options can say; null while it is switched off.
     statusFile: statusFileWanted ? statusPath() : null,
+    devices: await shared.exchange(latestUsage.activity),
   });
 }
 
@@ -82,7 +88,12 @@ async function handle(message) {
     // The plan figures, and whether the status file is wanted at all, can ride along with any request or come alone.
     if (typeof message?.statusFile === "boolean") statusFileWanted = message.statusFile;
     if (message?.plan) latestPlan = message.plan;
-    if (message?.type === "plan") return await refreshStatusFile();
+    const devicesChanged = message?.devices ? await shared.configure(message.devices) : false;
+    if (message?.type === "plan") {
+      // Its own reply only when there is something new to show for it.
+      if (devicesChanged && watching) return await push();
+      return await refreshStatusFile();
+    }
 
     if (message?.type === "get" || message?.type === "watch") {
       sessionResetsAt = message.sessionResetsAt ?? null;
@@ -92,6 +103,9 @@ async function handle(message) {
         // Each push waits for the one before, so two can't read the logs at once.
         watching = watchLogs(join(claudeDir(), "projects"), () => (pending = pending.then(push)));
         setInterval(() => (pending = pending.then(push)), HEARTBEAT_MS).unref();
+        // Another computer's file arrives without a sound, and this one's may be waiting its turn to go out.
+        const look = async () => ((await shared.tick()) ? push() : null);
+        setInterval(() => (pending = pending.then(look).catch(() => {})), WRITE_EVERY_MS).unref();
       }
       return await push(); // straight away, and again on every later "watch" (the window moved)
     }
@@ -126,5 +140,5 @@ process.stdin.on("data", (chunk) => {
 // The browser closes stdin when it is done with us; finish what's in hand, then go.
 process.stdin.on("end", () => {
   watching?.close();
-  pending.finally(() => process.exit(0));
+  pending.then(() => shared.flush()).finally(() => process.exit(0));
 });

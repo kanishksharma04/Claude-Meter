@@ -1017,6 +1017,7 @@ onStorageChanged((changes) => {
     "extraUsage",
     "claudeCode",
     "claudeCodeStatus",
+    "devices",
     "apiSpend",
     "apiSpendStatus",
     "orgSnapshots",

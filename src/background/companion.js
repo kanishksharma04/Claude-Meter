@@ -1,7 +1,8 @@
 // Claude Code usage, through the companion (companion/): a native-messaging
 // host that reads Claude Code's logs and is told the plan usage in return.
 
-import { getSettings, setClaudeCode } from "../lib/storage.js";
+import { getSettings, getDeviceClient, setClaudeCode } from "../lib/storage.js";
+import { accountKey, chatTable } from "../lib/devices.js";
 import { COMPANION_HOST, companionProblem, planForCompanion } from "../lib/claude-code.js";
 import { LOG_PREFIX } from "./shared.js";
 
@@ -41,7 +42,7 @@ async function connectCompanion() {
   port.onMessage.addListener((message) => {
     if (message?.type === "usage") {
       const status = { ok: true, version: message.version, live: true, watching: message.watching, statusFile: message.statusFile ?? null };
-      setClaudeCode(message.data, status);
+      setClaudeCode(message.data, status, message.devices ?? null);
     } else if (message?.type === "error") {
       console.warn(LOG_PREFIX, "claude code (live):", message.message);
     }
@@ -72,18 +73,36 @@ async function companionPlan() {
   return planForCompanion(latestSnapshot, await getSettings());
 }
 
-/** What rides along on every request: the plan usage, and whether the user wants the status file written at all. */
+/** The user's choices for the folder their computers share, and the part of this one's file only the browser knows. */
+async function companionDevices() {
+  const settings = await getSettings();
+  const client = await getDeviceClient();
+  // Off is said too, so the companion can take this computer's file away.
+  if (!settings.deviceSync) return { client, on: false };
+  const { orgCache, messageLog } = await chrome.storage.local.get(["orgCache", "messageLog"]);
+  return {
+    client,
+    on: true,
+    folder: settings.deviceFolder,
+    name: settings.deviceName,
+    names: settings.deviceNames,
+    account: await accountKey(orgCache?.orgId),
+    chats: chatTable(settings.messageCost ? messageLog : [], { names: settings.deviceNames }),
+  };
+}
+
+/** What rides along on every request: the plan usage, whether the status file is wanted at all, and the shared folder. */
 async function companionExtras() {
   const { statusFile } = await getSettings();
   // With the file switched off there is no reason for the figures to leave the browser.
-  return { statusFile, plan: statusFile ? await companionPlan() : null };
+  return { statusFile, plan: statusFile ? await companionPlan() : null, devices: await companionDevices() };
 }
 
-/** Passes the current plan usage to a connected companion — or, with the status file off, tells it to remove the file. */
+/** Passes the current plan usage, the latest chats and the user's choices about both files to a connected companion. */
 export async function tellCompanionPlan() {
   if (!companionPort) return;
   const extras = await companionExtras();
-  if (extras.plan || !extras.statusFile) companionPort?.postMessage({ type: "plan", ...extras });
+  companionPort?.postMessage({ type: "plan", ...extras });
 }
 
 function disconnectCompanion() {
@@ -135,7 +154,8 @@ export async function refreshClaudeCode({ force = false } = {}) {
     const request = { type: "get", sessionResetsAt: await sessionResetsAt(), ...(await companionExtras()) };
     const reply = await chrome.runtime.sendNativeMessage(COMPANION_HOST, request);
     if (reply?.type !== "usage") throw new Error(reply?.message ?? "The companion sent an unexpected reply.");
-    await setClaudeCode(reply.data, { ok: true, version: reply.version, live: false, statusFile: reply.statusFile ?? null });
+    const status = { ok: true, version: reply.version, live: false, statusFile: reply.statusFile ?? null };
+    await setClaudeCode(reply.data, status, reply.devices ?? null);
     return { ok: true };
   } catch (err) {
     const problem = companionProblem(err?.message);

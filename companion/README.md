@@ -12,10 +12,12 @@ time the logs change — and that is all it does.
 - It makes no network connections. What it reads goes to the extension over the
   browser's own [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
   pipe and nowhere else.
-- The one thing it writes is its own status file, `~/.claudemeter/status.json` (and
+- What it writes is its own status file, `~/.claudemeter/status.json` (and
   `status.txt` beside it), with the plan usage the extension passes it and a digest
   of the Claude Code figures — for the `claudemeter` terminal command and for any
   other local tool you point at it. One switch in Options turns that off.
+- If you link your other computers (below), it also keeps one file in the folder you
+  chose for that, and reads the files they keep there.
 - It has no dependencies beyond Node.js itself.
 
 ## What you need
@@ -153,6 +155,38 @@ the fields.
 To stop it being written, switch off **Share usage with local tools** in Options; the
 companion removes both files, and `claudemeter status` goes back to "no data yet".
 
+## Several computers
+
+**Options → Your other computers** divides your limit by computer, on any mix of macOS,
+Windows and Linux. It needs a folder that something already keeps in sync between them:
+iCloud Drive, OneDrive, Google Drive, Dropbox, Nextcloud, Syncthing or a network drive.
+
+1. In that service, make a folder, say `ClaudeMeter`.
+2. On each computer, install the companion, switch **Show Claude Code usage** on, then
+   **Combine usage from my other computers**, and give the folder's full path *on that
+   computer* (it can differ). Options suggests the sync folders it finds.
+3. Name the computer if its own name says too little.
+
+Each companion writes only its own file, `claudemeter-<device>-<browser>.json`, and reads
+the others', so they never overwrite each other. Changes go out at most once a minute;
+how soon they arrive is up to the sync service. A file holds the last week's activity:
+when, on which model and app, what it would cost at API prices, and — unless **Include
+names** is off — project, session, chat and tool names. No prompts, no replies. The
+claude.ai account is in it only as a short hash, so that a computer on another account
+isn't counted. Whoever can open the folder can read the files.
+
+`<device>` is a random id in the companion's own folder (`device-id`). If you clone a
+disk onto a second computer, delete that file on one of them and restart the browser.
+
+- **macOS** may ask whether the browser can use the folder; the companion runs on the
+  browser's behalf. If you said no, allow it under System Settings → Privacy & Security
+  → Files and Folders.
+- Switching the option off removes this computer's file, and so does uninstalling the
+  companion. Resetting the extension or switching Claude Code off first leaves the file
+  behind; the others ignore it after eight days, and you can delete it.
+- With **Update live** off, or the browser closed, a computer's file is only as fresh as
+  its last refresh.
+
 ## Uninstall
 
 ```sh
@@ -191,13 +225,19 @@ companion exits as soon as it has answered.
 
 | Request | Reply |
 |---|---|
-| `{ "type": "ping" }` | `{ "type": "pong", "version": "1.4.0" }` |
+| `{ "type": "ping" }` | `{ "type": "pong", "version": "1.5.0" }` |
 | `{ "type": "plan", "plan": { … }, "statusFile": true }` | none — the plan usage is written to the status file, or with `"statusFile": false` the file is removed. Both may also ride along on a `get` or `watch` |
 | `{ "type": "watch", "sessionResetsAt": 1790000000000 }` | a `usage` reply now, and another — with `"live": true` — every time the logs change, for as long as the connection stays open |
 | `{ "type": "get", "sessionResetsAt": 1790000000000 }` | `{ "type": "usage", "version": "…", "data": { "session", "today", "week", "models", "cache", "buckets", "projects", "sessions", "files", "generatedAt" } }` |
 
 A `usage` reply also carries `statusFile`: the path of the status file, or null while
 it is switched off.
+
+`plan`, `get` and `watch` may carry `devices`, the choices for the shared folder:
+`{ "client", "on", "folder", "name", "names", "account", "chats" }`. A `usage` reply then
+has `devices` too, null while it is off: this computer's `name`, the `folder`, a `problem`
+if it can't be used, `suggestions`, and `peers` — what each other file says. A `plan`
+that changes these choices on a watched connection is answered with a `usage` reply.
 
 `session`, `today` and `week` are totals: `tokens`, `input`, `output`, `cacheRead`,
 `cacheWrite`, `cost` (US$ at API list prices) and `messages`. `sessionResetsAt` is

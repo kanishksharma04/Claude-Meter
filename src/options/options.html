@@ -352,6 +352,44 @@
       <p class="hint" id="claudeCodeTerminal" hidden></p>
     </section>
 
+    <section class="card" id="devicesCard">
+      <h2>Your other computers</h2>
+      <label class="row" id="deviceSyncRow">
+        <span>
+          Combine usage from my other computers
+          <small>
+            Shows which computer used how much of your limit. Each one keeps a small file in a folder that iCloud
+            Drive, OneDrive, Google Drive, Dropbox or Syncthing already copies between them. Set this up on every
+            computer, with the companion installed and the same claude.ai account.
+          </small>
+        </span>
+        <input type="checkbox" id="deviceSyncToggle" />
+      </label>
+      <div id="deviceSetup">
+        <label class="device-field">
+          <span>Shared folder</span>
+          <input type="text" id="deviceFolderInput" list="deviceFolders" autocomplete="off" spellcheck="false" placeholder="The folder's full path on this computer" />
+        </label>
+        <datalist id="deviceFolders"></datalist>
+        <label class="device-field">
+          <span>This computer's name</span>
+          <input type="text" id="deviceNameInput" maxlength="40" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="row">
+          <span>
+            Include names
+            <small>
+              Project names, chat titles and the names of tools go into the file. Off, only times, models and
+              amounts do. Prompts and replies never do.
+            </small>
+          </span>
+          <input type="checkbox" id="deviceNamesToggle" />
+        </label>
+        <p class="hint companion-status" id="deviceStatus" role="status" data-no-i18n></p>
+        <ul class="device-list" id="deviceList" data-no-i18n></ul>
+      </div>
+    </section>
+
     <section class="card">
       <h2>Forecasting and analytics</h2>
       <a class="debug-link" href="../report/report.html">Open the weekly report &rarr;</a>

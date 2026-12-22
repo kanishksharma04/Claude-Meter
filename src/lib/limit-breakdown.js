@@ -5,7 +5,8 @@
 // claude.ai only says how full a limit is. But the readings say when it rose,
 // and two logs say what this computer was doing at the time: the companion's
 // (Claude Code, exact token counts) and the message log (chats in this browser,
-// estimated ones). So each rise is shared out among what was active since the
+// estimated ones). The user's other computers can add theirs through a shared
+// folder (lib/devices.js). So each rise is shared out among what was active since the
 // rise before it, in proportion to what that activity would cost at API prices.
 //
 // A rise with nothing to explain it goes to "other". So does the part of one
@@ -18,6 +19,7 @@
 // weighs one model's tokens against another's.
 
 import { messageApiCost } from "./value.js";
+import { UNKNOWN_MESSAGE_COST, otherAccount } from "./devices.js";
 import { modelLabel } from "./claude-code.js";
 import { SHARED_WEEKLY_LABEL } from "./burn-rate.js";
 import { SESSION_LENGTH_MS, WEEK_LENGTH_MS } from "./forecast.js";
@@ -28,8 +30,6 @@ const HOUR_MS = 60 * MINUTE_MS;
 
 /** The usage endpoint can lag the end of a reply by about this much. */
 const LAG_MS = 2 * MINUTE_MS;
-/** What a message is taken to have cost when its tokens weren't estimated, in US$. */
-const UNKNOWN_MESSAGE_COST = 0.05;
 /** A message is logged this long after its reply ended (the wait before the "after" reading). */
 const LOGGED_AFTER_MS = 1500;
 /** A fall of more than this is the limit being reset early; less is the endpoint wobbling. */
@@ -46,31 +46,57 @@ const FAMILIES = ["opus", "sonnet", "haiku", "fable", "mythos"];
 
 // ---------------------------------------------------------------- activity --
 
+/** An activity table's rows as spans of time; none runs on past the moment the table was made. */
+function tableItems(table, madeAt) {
+  return table.rows.map(([minute, project, session, model, app, via, cost]) => {
+    const from = minute * MINUTE_MS;
+    return {
+      source: "code",
+      from,
+      to: Math.min(from + table.slotMinutes * MINUTE_MS, Math.max(madeAt ?? Infinity, from + 1)),
+      cost,
+      model: table.models[model] ?? "",
+      project: table.projects[project] ?? "",
+      session,
+      title: table.sessions[session] ?? null,
+      app: table.apps[app] ?? "",
+      via: table.vias[via] ?? "",
+    };
+  });
+}
+
+/** What the files in the shared folder say: each item as it would be on its own computer, but marked with which that is. */
+function deviceItems({ peers = [], account = null }) {
+  return peers.flatMap((peer) => {
+    if (otherAccount(peer, account)) return [];
+    // This computer's other browser: its chats are news, and Claude Code here is counted already.
+    const device = peer.here ? { id: `${peer.id}:${peer.client}`, name: `${peer.name} (another browser)` } : { id: peer.id, name: peer.name };
+    const code = peer.activity ? tableItems(peer.activity, peer.writtenAt) : [];
+    const chats = peer.chats.rows.map(([at, duration, model, chat, cost]) => ({
+      from: at - LOGGED_AFTER_MS - Math.max(1, duration),
+      to: at - LOGGED_AFTER_MS,
+      cost,
+      model: peer.chats.models[model],
+      // Two browsers number their chats separately.
+      chat: `${peer.client}:${chat}`,
+      title: peer.chats.titles[chat],
+    }));
+    const mark = (kind) => (item) => ({ ...item, source: "device", kind, device, named: peer.named });
+    return [...code.map(mark("code")), ...chats.map(mark("chat"))];
+  });
+}
+
 /**
- * Everything this computer is known to have done, as spans of time with a cost.
- * @param {{ claudeCode?: object | null, messageLog?: object[] }} logs
+ * Everything this computer, and any other that shares a folder with it, is
+ * known to have done, as spans of time with a cost.
+ * @param {{ claudeCode?: object | null, messageLog?: object[], devices?: object | null }} logs
  * @returns {Array<object>} by start time
  */
-export function activityItems({ claudeCode = null, messageLog = [] }) {
-  const items = [];
+export function activityItems({ claudeCode = null, messageLog = [], devices = null }) {
+  const items = devices ? deviceItems(devices) : [];
   const table = claudeCode?.activity;
   if (table) {
-    for (const [minute, project, session, model, app, via, cost] of table.rows) {
-      const from = minute * MINUTE_MS;
-      const to = Math.min(from + table.slotMinutes * MINUTE_MS, Math.max(claudeCode.generatedAt ?? Infinity, from + 1));
-      items.push({
-        source: "code",
-        from,
-        to,
-        cost,
-        model: table.models[model] ?? "",
-        project: table.projects[project] ?? "",
-        session,
-        title: table.sessions[session] ?? null,
-        app: table.apps[app] ?? "",
-        via: table.vias[via] ?? "",
-      });
-    }
+    items.push(...tableItems(table, claudeCode.generatedAt));
   } else {
     // A companion from before the table: when and how much, but not what for.
     for (const [from, , cost] of claudeCode?.buckets ?? []) items.push({ source: "code", from, to: from + 15 * MINUTE_MS, cost, model: "" });
@@ -239,6 +265,12 @@ const byModel = (item) => ({ id: item.model, label: item.model ? modelLabel(item
 const byProject = (item) => ({ id: item.project ?? "", label: item.project || "Project not recorded" });
 const bySession = (item) => ({ id: String(item.session ?? ""), label: item.title ?? "Untitled session" });
 const byChat = (item) => ({ id: item.chat, label: item.title ?? "Untitled chat" });
+const byDevice = (item) => ({ id: item.device.id, label: item.device.name });
+const byKind = (item) => ({ id: item.kind, label: item.kind === "code" ? "Claude Code" : "claude.ai" });
+const byProjectOrChat = (item) => {
+  if (!item.named) return { id: "", label: "Names not shared" };
+  return item.kind === "code" ? byProject(item) : byChat(item);
+};
 const byApp = (item) => ({ id: item.app ?? "", label: APPS[item.app] ?? (item.app || "Not recorded") });
 const byVia = (item) => {
   const [, kind, name] = /^(\w+):(.*)$/.exec(item.via ?? "") ?? [];
@@ -251,11 +283,13 @@ const byVia = (item) => {
  * @param {Array<object>} readings - snapshots, oldest first, reaching back to the start of the window if they can
  * @param {Array<object>} items - from activityItems()
  * @returns {{ percent: number, from: number, resetsAt: number, calibrated: boolean,
- *   sources: Array<{ id: "code" | "chat" | "other", percent: number, children: object[] }>,
- *   models: object[], apps: object[], vias: object[] }}
- *   every `percent` is in points of the limit. A row is { id, label, percent, children }. The sources add up to
- *   the limit's own figure, and each row's children to the row. `models` covers Claude Code and chats together;
- *   `apps` and `vias` (MCP tools, skills, subagents) are Claude Code's alone.
+ *   sources: Array<{ id: "code" | "chat" | "device" | "other", percent: number, children: object[] }>,
+ *   devices: object[], models: object[], apps: object[], vias: object[] }}
+ *   "device" (the user's other computers) is there only when one of them has a part in it.
+ *   Every `percent` is in points of the limit. A row is { id, label, percent, children }. The sources add up to
+ *   the limit's own figure, and each row's children to the row. `devices` is the whole limit by computer, empty unless another one has a part
+ *   in it; `models` covers everything that is accounted for;
+ *   `apps` and `vias` (MCP tools, skills, subagents) are Claude Code's on this computer alone.
  */
 export function breakdown(limit, readings, items) {
   const percent = limit.bucket.percentUsed;
@@ -276,7 +310,9 @@ export function breakdown(limit, readings, items) {
   const sum = (list) => list.reduce((total, share) => total + share.points, 0);
   const code = of("code");
   const chat = of("chat");
-  const [codePercent, chatPercent, otherPercent] = apportion(percent, [sum(code), sum(chat), other]);
+  const device = of("device");
+  const [codePercent, chatPercent, devicePercent, otherPercent] = apportion(percent, [sum(code), sum(chat), sum(device), other]);
+  const computers = group(device, devicePercent, [byDevice, byKind, byProjectOrChat, byModel]);
 
   return {
     percent,
@@ -286,9 +322,20 @@ export function breakdown(limit, readings, items) {
     sources: [
       { id: "code", percent: codePercent, children: group(code, codePercent, [byProject, bySession, byModel]) },
       { id: "chat", percent: chatPercent, children: group(chat, chatPercent, [byChat, byModel]) },
+      ...(computers.length > 0 ? [{ id: "device", percent: devicePercent, children: computers }] : []),
       { id: "other", percent: otherPercent, children: [] },
     ],
-    models: group(shares, codePercent + chatPercent, [byModel]),
+    // The same figures as above, side by side: nothing here is worked out twice, so nothing can disagree.
+    devices:
+      computers.length === 0
+        ? []
+        : [
+            ...[{ id: "here", label: "This computer", percent: codePercent + chatPercent }, ...computers]
+              .map((row) => ({ ...row, children: [] }))
+              .sort((a, b) => b.percent - a.percent),
+            { id: "other", label: "Everything else", percent: otherPercent, children: [] },
+          ],
+    models: group(shares, codePercent + chatPercent + devicePercent, [byModel]),
     apps: group(code, codePercent, [byApp]),
     vias: group(code, codePercent, [byVia]),
   };

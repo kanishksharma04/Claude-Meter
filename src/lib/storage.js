@@ -106,6 +106,10 @@ export const DEFAULT_SETTINGS = {
   apiSpend: false, // show Anthropic Console API spend, read with an Admin API key (lib/api-spend.js)
   claudeCode: false, // show Claude Code usage, read from its local logs by the companion (lib/claude-code.js)
   statusFile: true, // let the companion write status.json / status.txt for the terminal command and other local tools
+  deviceSync: false, // share this computer's activity with the user's other ones through a folder (lib/devices.js)
+  deviceFolder: "", // that folder's full path on this computer, as typed
+  deviceName: "", // what the others call this computer; "" = the name it has on the network
+  deviceNames: true, // include project names and chat titles in what is shared
   claudeCodeLive: true, // keep the companion running and let it push changes, instead of asking on a timer
   weeklyBudget: true, // "12% a day until reset · 9% used today" under each weekly limit (lib/budget.js)
   forecast: "profile", // where each limit is heading: "profile" (your usual week) | "linear" | "off" (lib/forecast.js)
@@ -145,6 +149,7 @@ export const DEFAULT_STATE = {
   apiSpend: null, // { fetchedAt, days } — the Console cost report, by day (see lib/api-spend.js)
   apiSpendStatus: null, // { ok, at, problem? } — how the last attempt to read it went
   claudeCode: null, // the companion's latest summary of Claude Code usage (see lib/claude-code.js)
+  devices: null, // what the shared folder holds: { name, folder, account, peers, problem, suggestions } (companion/shared-folder.mjs)
   claudeCodeStatus: null, // { ok, at, version? , problem? } — how the last attempt to reach the companion went
 };
 
@@ -195,6 +200,7 @@ export async function getAll({ logs = true } = {}) {
     apiSpend: data.apiSpend ?? DEFAULT_STATE.apiSpend,
     apiSpendStatus: data.apiSpendStatus ?? DEFAULT_STATE.apiSpendStatus,
     claudeCode: data.claudeCode ?? DEFAULT_STATE.claudeCode,
+    devices: data.devices ?? DEFAULT_STATE.devices,
     claudeCodeStatus: data.claudeCodeStatus ?? DEFAULT_STATE.claudeCodeStatus,
     // The user's own words, not a reading — so they are the real ones in demo mode too.
     annotations: stored.annotations ?? DEFAULT_STATE.annotations,
@@ -466,10 +472,21 @@ export async function setApiSpend(days, status) {
 }
 
 /** Stores what the companion sent, or — with no summary — just how the attempt went. */
-export async function setClaudeCode(summary, status) {
+export async function setClaudeCode(summary, status, devices = null) {
   const update = { claudeCodeStatus: { ...status, at: Date.now() } };
-  if (summary) update.claudeCode = summary;
+  if (summary) Object.assign(update, { claudeCode: summary, devices });
   await chrome.storage.local.set(update);
+}
+
+/** What this browser's file in the shared folder is known by: made up once, and nothing to do with who the user is. */
+export function getDeviceClient() {
+  return withLock("deviceClient", async () => {
+    const { deviceClient } = await chrome.storage.local.get("deviceClient");
+    if (deviceClient) return deviceClient;
+    const made = [...crypto.getRandomValues(new Uint8Array(6))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    await chrome.storage.local.set({ deviceClient: made });
+    return made;
+  });
 }
 
 /** Remembers that a message was just sent, or its reply just ended, in this browser (lib/attribution.js). */
@@ -575,6 +592,7 @@ export function clearAllData() {
       extraUsage: null,
       extraUsageLog: [],
       claudeCode: null,
+      devices: null,
       claudeCodeStatus: null,
       apiSpend: null,
       apiSpendStatus: null,

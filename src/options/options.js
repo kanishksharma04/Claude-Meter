@@ -6,6 +6,7 @@
 //   orgs.js         which organisation is the main one, and which are followed alongside
 //   api-spend.js    the Admin API key and the Console cost report
 //   claude-code.js  the companion: switches, its state, the install command
+//   devices.js      the folder several computers share, and who is in it
 //   alerts.js       the reset calendar, quiet hours and webhooks
 //   data.js         the archive, backups and restore, clearing data and the full reset
 
@@ -24,6 +25,7 @@ import { renderCalendar, renderQuietHours, renderWebhooks } from "./alerts.js";
 import { renderApiSpend } from "./api-spend.js";
 import { BROWSER, renderClaudeCode } from "./claude-code.js";
 import { renderBackup } from "./data.js";
+import { renderDevices } from "./devices.js";
 import { renderOrgs } from "./orgs.js";
 
 const refreshIntervalSlider = document.getElementById("refreshIntervalSlider");
@@ -291,6 +293,7 @@ async function init() {
   renderOrgs();
   renderApiSpend();
   renderClaudeCode();
+  renderDevices();
   renderCalendar(settings);
   renderQuietHours(settings.quietHours);
   renderWebhooks();
@@ -569,6 +572,7 @@ onStorageChanged((changes) => {
   if (changes.orgList || changes.orgCache || changes.demoState) renderOrgs();
   if (changes.apiSpendStatus) renderApiSpend();
   if (changes.claudeCodeStatus || changes.claudeCode) renderClaudeCode();
+  if (changes.devices || changes.claudeCodeStatus || changes.settings || changes.demoState) renderDevices();
   if (changes.snoozeUntil) renderSnooze();
   if (changes.refreshPace || changes.settings) renderRefreshPace();
   if (changes.backupStatus || changes.settings) renderBackup();

@@ -147,10 +147,15 @@ record per hour, eight weeks deep — and builds its analytics from that:
 
 - **Where your limit went** — the session or a weekly limit, divided among what used
   it: Claude Code on this computer (by project, session and model), claude.ai in this
-  browser (by chat and model), and everything else — the phone, the desktop app, other
-  computers. Rows open onto the ones inside them and always add up to the limit itself.
+  browser (by chat and model), your other computers if you link them, and everything
+  else — the phone, the desktop app, computers not linked. Rows open onto the ones inside them and always add up to the limit itself.
   Below, the same use by model, and Claude Code's by app (VS Code, terminal…) and by
   MCP tool, skill and subagent. An estimate: see Known limitations.
+- **Your other computers** — "MacBook 41% · Office PC 23%": link any mix of macOS,
+  Windows and Linux machines through a folder iCloud Drive, OneDrive, Google Drive,
+  Dropbox or Syncthing already keeps in sync, and the breakdown says which computer used
+  what. No server and no new account; project and chat names can be left out. Off by
+  default, set up in Options; see [`companion/README.md`](companion/README.md#several-computers).
 - **Weekday and hour heatmap** — a 7 × 24 grid of how much of a session you typically
   use in each hour of the week, averaged over every such weekday on record, with the
   busiest slots named underneath. Hover a cell for its figure.
@@ -547,6 +552,7 @@ claudemeter/
 │   ├── read-logs.mjs                  # finds and parses ~/.claude/projects/**/*.jsonl, read-only, incrementally
 │   ├── watch-logs.mjs                 # notices when a log changes (file events, or polling where there are none)
 │   ├── claudemeter.mjs                # the `claudemeter` terminal command
+│   ├── shared-folder.mjs              # this computer's file in the folder shared with others, and reading theirs
 │   ├── status-file.mjs                # status.json / status.txt: what the companion writes for other tools
 │   ├── status.schema.json             # the status file's format, as a JSON Schema
 │   ├── examples/                      # a Raycast script command and a SwiftBar/xbar plugin that read it
@@ -576,7 +582,7 @@ claudemeter/
 │   ├── health/                        # the health check and bug report page
 │   ├── offscreen/                     # windowless page the worker opens to play an alert sound
 │   ├── options/                       # options.js (the entry) plus a module per larger card:
-│   │                                  #   orgs, api-spend, claude-code, alerts, data
+│   │                                  #   orgs, api-spend, claude-code, devices, alerts, data
 │   ├── onboarding/                    # first-run welcome page: sign-in check, permissions, alerts
 │   ├── debug/                         # debug.html — raw capture viewer (developer mode only)
 │   ├── lib/
@@ -595,6 +601,7 @@ claudemeter/
 │   │   ├── annotations.js             # the user's notes on the chart: add, remove, place on the axis
 │   │   ├── spikes.js                  # a sudden jump between nearby readings -> spike log
 │   │   ├── attribution.js             # which rises this browser can't account for -> "used elsewhere"
+│   │   ├── devices.js                 # what computers tell each other through the shared folder
 │   │   ├── limit-breakdown.js         # each rise of a limit shared among what was running -> "where your limit went"
 │   │   ├── usage-log.js               # hourly rollup of every reading, kept for eight weeks
 │   │   ├── backup.js                  # the history as one gzipped file: contents, schedule, pruning, restore
@@ -1008,12 +1015,16 @@ first run of this one empties that list once (`capturesScrubbed`).
 - "Where your limit went" is worked out, not reported: claude.ai only says how full a
   limit is. Each rise is shared among what was running at the time, in proportion to its
   cost at the list prices in `src/lib/value.js`, so out-of-date prices skew the split
-  between models. Readings are whole percentages, so small things blur together. Other
-  devices can't be told apart or named — they are whatever this computer's logs don't
-  explain — and use elsewhere at the same moment as work here is only split off once
+  between models. Readings are whole percentages, so small things blur together. Phones
+  and computers you haven't linked can't be told apart or named — they are whatever the
+  logs don't explain — and use elsewhere at the same moment as work here is only split off once
   about five rises have shown what your work usually costs. Chats sent while the browser
   wasn't measuring, and Claude Code signed in to a different account, aren't recognised
-  as such. Weekly limits other than the shared one and a model's own aren't divided.
+  as such. A linked computer's use shows only once its file has synced, and is counted
+  under everything else until then; its clock has to be about right; and its rises are
+  only matched if this browser was taking readings around that time. The shared folder has
+  been tested with simulated computers, not through a real cloud service or on Windows.
+  Weekly limits other than the shared one and a model's own aren't divided.
 - Attachment weight is a rough guess made from file size and type alone (text ≈ 4
   bytes per token, images ≈ 1.5k tokens each, PDFs and other documents ≈ 20 bytes per
   token) — the files are never read. ClaudeMeter can't see you remove an attachment,
